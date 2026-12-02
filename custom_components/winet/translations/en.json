@@ -4,20 +4,55 @@
     "step": {
       "user": {
         "title": "Connection mode",
-        "description": "Choose how to connect to the WiNet stove."
+        "description": "Choose how to connect to the WiNet stove.",
+        "data": {
+          "mode": "Mode"
+        }
       },
       "local": {
         "title": "Local configuration",
-        "description": "Enter the IP address of the stove."
+        "description": "Enter the stove IP address and your preferences.",
+        "data": {
+          "host": "IP address",
+          "has_water": "Water (hydro) stove",
+          "half_degrees": "Stove supports half degrees (e.g. 20.5 °C)",
+          "home_temp": "\"Home\" temperature",
+          "away_temp": "\"Away\" temperature",
+          "scan_interval": "Update interval (seconds)"
+        }
       },
       "cloud": {
         "title": "Cloud configuration",
-        "description": "Enter the stove identifier (stove_id)."
+        "description": "Enter the stove identifier (stove_id) and your preferences.",
+        "data": {
+          "stove_id": "Stove ID",
+          "half_degrees": "Stove supports half degrees (e.g. 20.5 °C)",
+          "home_temp": "\"Home\" temperature",
+          "away_temp": "\"Away\" temperature",
+          "scan_interval": "Update interval (seconds)"
+        }
       }
     },
     "error": {
       "cannot_connect": "Unable to connect to the stove.",
       "unknown": "Unknown error."
+    },
+    "abort": {
+      "already_configured": "The stove is already configured."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "WiNet stove settings",
+        "description": "Change half degrees, preset temperatures and update interval.",
+        "data": {
+          "half_degrees": "Stove supports half degrees (e.g. 20.5 °C)",
+          "home_temp": "\"Home\" temperature",
+          "away_temp": "\"Away\" temperature",
+          "scan_interval": "Update interval (seconds)"
+        }
+      }
     }
   }
 }

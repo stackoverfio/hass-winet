@@ -9,6 +9,7 @@ from homeassistant.components.http import StaticPathConfig
 from homeassistant.auth.permissions.const import POLICY_READ
 from homeassistant.core import callback
 from homeassistant.helpers import entity_registry
+from homeassistant.loader import async_get_integration
 
 from .const import DOMAIN
 
@@ -21,7 +22,9 @@ async def async_setup_dashboard(hass):
         StaticPathConfig(f"{ASSET_URL}/{name}", str(directory / name), False)
         for name in ("stove-card.js", "icon.svg")
     ])
-    frontend.add_extra_js_url(hass, f"{ASSET_URL}/stove-card.js")
+    # La versione nell'URL evita che il browser tenga in cache la card vecchia.
+    integration = await async_get_integration(hass, DOMAIN)
+    frontend.add_extra_js_url(hass, f"{ASSET_URL}/stove-card.js?v={integration.version}")
     websocket_api.async_register_command(hass, websocket_stoves)
 
 

@@ -11,7 +11,8 @@ Supporta **connessione Locale e Cloud**.
 
 - Accensione / Spegnimento stufa
 - Impostazione potenza (1–5)
-- Temperatura aria (step 0.5°C)
+- Temperatura aria (mezzi gradi opzionali, da attivare nel wizard)
+- Preset **A casa / Fuori casa** con temperature configurabili
 - Temperatura acqua (opzionale)
 - Sensori:
   - Stato stufa
@@ -42,6 +43,13 @@ Supporta **connessione Locale e Cloud**.
 
 ### Modalità Cloud
 - Inserisci `stove_id`
+- Intervallo di aggiornamento minimo 30 s (predefinito 60 s)
+
+### Opzioni comuni
+- **Mezzi gradi**: attivalo solo se la tua stufa accetta setpoint come 20,5 °C
+- **Temperatura A casa / Fuori casa**: usate dai pulsanti preset (anche nelle automazioni)
+
+Tutte le opzioni si possono cambiare in seguito da **Impostazioni → Dispositivi e servizi → WiNet → Configura**.
 
 ---
 
@@ -52,6 +60,10 @@ Dopo aver configurato WiNet, apri **Modifica dashboard → Aggiungi card** e cer
 disponibile e include un’illustrazione. Se hai più stufe, puoi selezionare quella
 desiderata nell’editor. Nello stesso editor puoi specificare il percorso di una
 foto già disponibile in Home Assistant.
+
+In alto la card mostra stato e temperatura ambiente, con i pulsanti **A casa** e
+**Fuori casa**; sotto ci sono setpoint, accensione e potenza. Fumi ed estrattore
+si possono nascondere dall’editor.
 
 La card viene caricata dall’integrazione e si aggiunge dalla dashboard. Non
 serve incollare YAML, aggiungere risorse Lovelace o installare Mushroom.

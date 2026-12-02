@@ -17,10 +17,14 @@ from .const import (
     CONF_SCAN_INTERVAL,
     DEFAULT_SCAN_INTERVAL,
     MIN_SCAN_INTERVAL,
+    MODE_CLOUD,
+    MIN_SCAN_INTERVAL_CLOUD,
+    DEFAULT_SCAN_INTERVAL_CLOUD,
+    get_option,
 )
 
 LOGGER = logging.getLogger(__name__)
-PLATFORMS = ["sensor", "switch", "number"]
+PLATFORMS = ["sensor", "switch", "number", "button"]
 
 
 async def async_setup(hass, config):
@@ -30,9 +34,13 @@ async def async_setup(hass, config):
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     mode = entry.data[CONF_MODE]
-    scan_interval = entry.data.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL)
-    if type(scan_interval) is not int or scan_interval < MIN_SCAN_INTERVAL:
-        scan_interval = DEFAULT_SCAN_INTERVAL
+    if mode == MODE_CLOUD:
+        min_scan, default_scan = MIN_SCAN_INTERVAL_CLOUD, DEFAULT_SCAN_INTERVAL_CLOUD
+    else:
+        min_scan, default_scan = MIN_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL
+    scan_interval = get_option(entry, CONF_SCAN_INTERVAL, default_scan)
+    if not isinstance(scan_interval, int) or scan_interval < min_scan:
+        scan_interval = max(min_scan, scan_interval) if isinstance(scan_interval, int) else default_scan
 
     api = WiNetApi(
         hass=hass,
@@ -64,7 +72,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     }
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    # Le modifiche da Impostazioni ricaricano l'integrazione.
+    entry.async_on_unload(entry.add_update_listener(_async_options_updated))
     return True
+
+
+async def _async_options_updated(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    await hass.config_entries.async_reload(entry.entry_id)
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:

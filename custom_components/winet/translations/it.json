@@ -4,15 +4,33 @@
     "step": {
       "user": {
         "title": "Modalità di connessione",
-        "description": "Scegli come collegarti alla stufa WiNet."
+        "description": "Scegli come collegarti alla stufa WiNet.",
+        "data": {
+          "mode": "Modalità"
+        }
       },
       "local": {
         "title": "Configurazione locale",
-        "description": "Inserisci l'indirizzo IP della stufa."
+        "description": "Inserisci l'indirizzo IP della stufa e le preferenze.",
+        "data": {
+          "host": "Indirizzo IP",
+          "has_water": "Stufa ad acqua",
+          "half_degrees": "La stufa supporta i mezzi gradi (es. 20,5 °C)",
+          "home_temp": "Temperatura \"A casa\"",
+          "away_temp": "Temperatura \"Fuori casa\"",
+          "scan_interval": "Intervallo di aggiornamento (secondi)"
+        }
       },
       "cloud": {
         "title": "Configurazione cloud",
-        "description": "Inserisci l'identificativo della stufa (stove_id)."
+        "description": "Inserisci l'identificativo della stufa (stove_id) e le preferenze.",
+        "data": {
+          "stove_id": "ID stufa",
+          "half_degrees": "La stufa supporta i mezzi gradi (es. 20,5 °C)",
+          "home_temp": "Temperatura \"A casa\"",
+          "away_temp": "Temperatura \"Fuori casa\"",
+          "scan_interval": "Intervallo di aggiornamento (secondi)"
+        }
       }
     },
     "error": {
@@ -21,6 +39,20 @@
     },
     "abort": {
       "already_configured": "La stufa è già configurata."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Impostazioni stufa WiNet",
+        "description": "Modifica mezzi gradi, temperature dei preset e intervallo di aggiornamento.",
+        "data": {
+          "half_degrees": "La stufa supporta i mezzi gradi (es. 20,5 °C)",
+          "home_temp": "Temperatura \"A casa\"",
+          "away_temp": "Temperatura \"Fuori casa\"",
+          "scan_interval": "Intervallo di aggiornamento (secondi)"
+        }
+      }
     }
   }
 }
