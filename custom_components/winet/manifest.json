@@ -1,11 +1,16 @@
 {
   "domain": "winet",
   "name": "WiNet Stove",
-  "version": "1.2.0",
-  "documentation": "https://example.invalid",
-  "dependencies": ["frontend"],
-  "requirements": [],
-  "codeowners": ["@stackoverfio"],
+  "codeowners": [
+    "@stackoverfio"
+  ],
   "config_flow": true,
-  "iot_class": "local_polling"
+  "dependencies": [
+    "frontend"
+  ],
+  "documentation": "https://github.com/stackoverfio/hass-winet",
+  "iot_class": "local_polling",
+  "issue_tracker": "https://github.com/stackoverfio/hass-winet/issues",
+  "requirements": [],
+  "version": "1.2.0"
 }

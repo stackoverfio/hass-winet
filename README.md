@@ -27,11 +27,46 @@ Supporta **connessione Locale e Cloud**.
 ## 🔧 Installazione (HACS)
 
 1. HACS → Integrazioni → **Custom repository**
-2. URL: https://github.com/stackoverfio/winet-ha
+2. URL: https://github.com/stackoverfio/hass-winet
 3. Categoria: **Integration**
 4. Installa **WiNet Stove**
 5. Riavvia Home Assistant
 6. Aggiungi integrazione da **Impostazioni → Dispositivi**
+
+Richiede Home Assistant 2024.11 o successivo.
+
+### 🔁 Migrazione da `winet-ha`
+
+Il repository è stato rinominato da `stackoverfio/winet-ha` a
+`stackoverfio/hass-winet`. Se avevi installato la vecchia versione e HACS mostra
+*"The winet directory belongs to stackoverfio/winet-ha"* oppure
+*"There is no manifest.json at custom_components/None/manifest.json"*:
+
+1. HACS → apri **WiNet Stove** (vecchio repository) → menu ⋮ → **Rimuovi**
+2. HACS → menu ⋮ → **Custom repositories** → elimina `stackoverfio/winet-ha`
+3. Se esiste ancora, cancella la cartella `config/custom_components/winet`
+4. Aggiungi `https://github.com/stackoverfio/hass-winet` come **Integration** e installa **WiNet Stove**
+5. Riavvia Home Assistant
+
+La configurazione della stufa (voce in **Dispositivi e servizi**) resta: non
+serve aggiungerla di nuovo.
+
+<details>
+<summary>English</summary>
+
+The repository was renamed from `stackoverfio/winet-ha` to `stackoverfio/hass-winet`.
+If HACS reports *"The winet directory belongs to stackoverfio/winet-ha"* or
+*"There is no manifest.json at custom_components/None/manifest.json"*:
+
+1. HACS → open **WiNet Stove** (old repository) → ⋮ menu → **Remove**
+2. HACS → ⋮ menu → **Custom repositories** → delete `stackoverfio/winet-ha`
+3. If it is still there, delete the `config/custom_components/winet` folder
+4. Add `https://github.com/stackoverfio/hass-winet` as an **Integration** and install **WiNet Stove**
+5. Restart Home Assistant
+
+Your stove configuration (in **Devices & services**) is kept; you don't need to add it again.
+
+</details>
 
 ---
 
