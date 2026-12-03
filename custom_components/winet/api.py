@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 from dataclasses import dataclass
 from typing import Any
 
@@ -10,9 +11,17 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .const import MODE_LOCAL, MODE_CLOUD
 
+_LOGGER = logging.getLogger(__name__)
+
 
 class WiNetApiError(Exception):
     """Generic WiNet API error."""
+
+
+def _fmt_temp(temp_c: float) -> str:
+    """21.0 -> '21', 21.5 -> '21.5' (il cloud si aspetta un numero semplice)."""
+    value = round(float(temp_c) * 2) / 2
+    return str(int(value)) if value.is_integer() else str(value)
 
 
 def _half(v: Any) -> float | None:
@@ -68,8 +77,12 @@ class WiNetApi:
                 url,
                 timeout=aiohttp.ClientTimeout(total=8),
             ) as resp:
+                body = (await resp.text())[:300]
+                _LOGGER.debug("Comando %s -> HTTP %s: %s", url, resp.status, body)
                 if resp.status != 200:
                     raise WiNetApiError(f"WiNet ha risposto con HTTP {resp.status}")
+                if body.strip().lower() in ("false", '{"result":false}', '{"success":false}'):
+                    raise WiNetApiError(f"WiNet ha rifiutato il comando: {body}")
 
         except asyncio.TimeoutError as e:
             raise WiNetApiError("Timeout inviando comando WiNet") from e
@@ -156,7 +169,7 @@ class WiNetApi:
             await self._call(f"http://{self.host}/api/temperature/air/{raw}")
         else:
             await self._call(
-                f"https://ws.cloudwinet.it/WiNetStove.svc/json/SetTemperature/{self.stove_id};{float(temp_c)}"
+                f"https://ws.cloudwinet.it/WiNetStove.svc/json/SetTemperature/{self.stove_id};{_fmt_temp(temp_c)}"
             )
 
     async def set_water_temperature(self, temp_c: float) -> None:
