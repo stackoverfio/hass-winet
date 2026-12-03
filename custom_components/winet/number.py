@@ -1,13 +1,15 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 import time
 
 from homeassistant.components.number import NumberEntity, NumberMode
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.event import async_call_later
 
 from .api import WiNetApiError
 from .const import (
@@ -16,9 +18,14 @@ from .const import (
 )
 from .entity import WiNetEntity
 
+_LOGGER = logging.getLogger(__name__)
+
 DEBOUNCE_SECONDS = 2.0
 # Per quanto tempo mostrare il valore richiesto mentre la stufa lo applica.
-PENDING_TIMEOUT_SECONDS = 60.0
+PENDING_TIMEOUT_SECONDS = 45.0
+# Verifica dopo l'invio: letture ravvicinate per vedere se la stufa ha applicato.
+VERIFY_DELAY_SECONDS = 5.0
+VERIFY_ATTEMPTS = 3
 
 
 async def async_setup_entry(
@@ -47,6 +54,8 @@ async def async_setup_entry(
 def _to_float(val) -> float | None:
     if val is None:
         return None
+    if isinstance(val, str):
+        val = val.strip().replace(",", ".")
     try:
         return float(val)
     except (TypeError, ValueError):
@@ -54,11 +63,13 @@ def _to_float(val) -> float | None:
 
 
 class _DebouncedNumberBase(WiNetEntity, NumberEntity):
-    """Number con invio debounced e stato ottimistico.
+    """Number con invio debounced, stato ottimistico e verifica.
 
     Il valore richiesto viene mostrato subito (così i pulsanti +/- partono dal
-    valore giusto) e resta visibile finché la stufa non lo conferma o finché
-    scade PENDING_TIMEOUT_SECONDS.
+    valore giusto). Dopo l'invio si rilegge la stufa: se non conferma il
+    valore lo si reinvia una volta; se ancora non lo applica, la UI torna al
+    valore reale e nel log compare un avviso (prima restava il valore
+    ottimistico e sembrava che la stufa l'avesse ricevuto).
     """
 
     def __init__(self, coordinator, entry_id: str, mode: str, api):
@@ -69,9 +80,15 @@ class _DebouncedNumberBase(WiNetEntity, NumberEntity):
         self._removed = False
         self._pending_value: float | None = None
         self._pending_until = 0.0
+        self._unsub_expire = None
+
+    def _raw_reported(self) -> float | None:
+        """Valore riportato dalla stufa, senza arrotondamenti."""
+        raise NotImplementedError
 
     def _reported_value(self) -> float | None:
-        raise NotImplementedError
+        raw = self._raw_reported()
+        return None if raw is None else self._clamp(raw)
 
     async def _send_value(self, value: float) -> None:
         raise NotImplementedError
@@ -81,18 +98,40 @@ class _DebouncedNumberBase(WiNetEntity, NumberEntity):
         value = round(float(value) / step) * step
         return min(max(value, self.native_min_value), self.native_max_value)
 
+    def _confirmed(self, value: float) -> bool:
+        raw = self._raw_reported()
+        return raw is not None and abs(raw - value) < 0.01
+
     @property
     def native_value(self):
-        reported = self._reported_value()
         if self._pending_value is not None:
-            if reported == self._pending_value or time.monotonic() > self._pending_until:
-                self._pending_value = None
+            if self._confirmed(self._pending_value) or time.monotonic() > self._pending_until:
+                self._clear_pending()
             else:
                 return self._pending_value
-        return reported
+        return self._reported_value()
+
+    def _clear_pending(self) -> None:
+        self._pending_value = None
+        if self._unsub_expire:
+            self._unsub_expire()
+            self._unsub_expire = None
+
+    @callback
+    def _pending_expired(self, _now) -> None:
+        self._unsub_expire = None
+        if self._pending_value is None:
+            return
+        _LOGGER.warning(
+            "%s: la stufa non ha applicato il valore %s (riporta %s)",
+            self.entity_id, self._pending_value, self._raw_reported(),
+        )
+        self._pending_value = None
+        self.async_write_ha_state()
 
     async def async_will_remove_from_hass(self) -> None:
         self._removed = True
+        self._clear_pending()
         await super().async_will_remove_from_hass()
 
     async def async_set_native_value(self, value: float) -> None:
@@ -101,8 +140,12 @@ class _DebouncedNumberBase(WiNetEntity, NumberEntity):
         request_id = self._request_id
 
         # Stato ottimistico: la UI mostra subito il nuovo valore.
+        self._clear_pending()
         self._pending_value = value
         self._pending_until = time.monotonic() + PENDING_TIMEOUT_SECONDS
+        self._unsub_expire = async_call_later(
+            self.hass, PENDING_TIMEOUT_SECONDS, self._pending_expired
+        )
         self.async_write_ha_state()
 
         await asyncio.sleep(DEBOUNCE_SECONDS)
@@ -111,21 +154,61 @@ class _DebouncedNumberBase(WiNetEntity, NumberEntity):
             if self._removed or request_id != self._request_id:
                 return
 
-            # Niente scrittura se la stufa ha già questo valore:
-            # la memoria della scheda ha cicli di scrittura limitati.
-            if self._reported_value() == value:
-                self._pending_value = None
+            # Dato fresco prima di decidere se scrivere: il valore in cache può
+            # avere fino a un intervallo di polling di ritardo.
+            await self.coordinator.async_refresh()
+            if self._removed or request_id != self._request_id:
+                return
+
+            # Niente scrittura se la stufa ha già esattamente questo valore
+            # (confronto sul dato grezzo, non arrotondato): la memoria della
+            # scheda ha cicli di scrittura limitati.
+            if self._confirmed(value):
+                _LOGGER.debug("%s: la stufa ha già %s, nessun invio", self.entity_id, value)
+                self._clear_pending()
                 self.async_write_ha_state()
                 return
 
             try:
                 await self._send_value(value)
             except WiNetApiError as err:
-                self._pending_value = None
+                _LOGGER.warning("%s: invio di %s fallito: %s", self.entity_id, value, err)
+                self._clear_pending()
                 self.async_write_ha_state()
                 raise HomeAssistantError(str(err)) from err
 
-            await self.coordinator.async_request_refresh()
+        # Verifica in background: la chiamata di servizio non resta appesa.
+        self.hass.async_create_background_task(
+            self._async_verify(value, request_id), f"{self.entity_id} verify"
+        )
+
+    async def _async_verify(self, value: float, request_id: int) -> None:
+        for resend in (True, False):
+            for _ in range(VERIFY_ATTEMPTS):
+                await asyncio.sleep(VERIFY_DELAY_SECONDS)
+                if self._removed or request_id != self._request_id:
+                    return
+                await self.coordinator.async_refresh()
+                if self._confirmed(value):
+                    _LOGGER.debug("%s: valore %s confermato dalla stufa", self.entity_id, value)
+                    return
+            if not resend or self._removed or request_id != self._request_id:
+                break
+            _LOGGER.info(
+                "%s: la stufa non riporta ancora %s (riporta %s), reinvio",
+                self.entity_id, value, self._raw_reported(),
+            )
+            async with self._write_lock:
+                if request_id != self._request_id:
+                    return
+                try:
+                    await self._send_value(value)
+                except WiNetApiError as err:
+                    _LOGGER.warning("%s: reinvio di %s fallito: %s", self.entity_id, value, err)
+                    break
+        # Non confermato: torna subito al valore reale invece di aspettare il timeout.
+        if request_id == self._request_id and self._pending_value is not None:
+            self._pending_expired(None)
 
 
 class WiNetSetPowerNumber(_DebouncedNumberBase):
@@ -140,9 +223,8 @@ class WiNetSetPowerNumber(_DebouncedNumberBase):
         super().__init__(coordinator, entry_id, mode, api)
         self._attr_unique_id = f"{entry_id}_set_power"
 
-    def _reported_value(self):
-        val = _to_float(self.coordinator.data.get("power"))
-        return None if val is None else int(val)
+    def _raw_reported(self):
+        return _to_float(self.coordinator.data.get("power"))
 
     async def _send_value(self, value: float) -> None:
         await self._api.set_power(int(value))
@@ -162,9 +244,8 @@ class WiNetSetAirTempNumber(_DebouncedNumberBase):
         # Passo scelto nel wizard / in Impostazioni (mezzi gradi sì o no).
         self._attr_native_step = step
 
-    def _reported_value(self):
-        val = _to_float(self.coordinator.data.get("setAir"))
-        return None if val is None else self._clamp(val)
+    def _raw_reported(self):
+        return _to_float(self.coordinator.data.get("setAir"))
 
     async def _send_value(self, value: float) -> None:
         await self._api.set_air_temperature(value)
@@ -183,9 +264,8 @@ class WiNetSetWaterTempNumber(_DebouncedNumberBase):
         self._attr_unique_id = f"{entry_id}_set_water_temp"
         self._attr_native_step = step
 
-    def _reported_value(self):
-        val = _to_float(self.coordinator.data.get("setWater"))
-        return None if val is None else self._clamp(val)
+    def _raw_reported(self):
+        return _to_float(self.coordinator.data.get("setWater"))
 
     async def _send_value(self, value: float) -> None:
         await self._api.set_water_temperature(value)
