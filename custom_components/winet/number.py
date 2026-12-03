@@ -15,17 +15,17 @@ from .api import WiNetApiError
 from .const import (
     DOMAIN, CONF_HAS_WATER, MODE_LOCAL,
     CONF_HALF_DEGREES, DEFAULT_HALF_DEGREES, MIN_AIR_TEMP, MAX_AIR_TEMP, get_option,
+    CONF_SEND_DELAY, DEFAULT_SEND_DELAY, MAX_SEND_DELAY,
 )
 from .entity import WiNetEntity
 
 _LOGGER = logging.getLogger(__name__)
 
-DEBOUNCE_SECONDS = 2.0
 # Per quanto tempo mostrare il valore richiesto mentre la stufa lo applica.
 PENDING_TIMEOUT_SECONDS = 45.0
 # Verifica dopo l'invio: letture ravvicinate per vedere se la stufa ha applicato.
-VERIFY_DELAY_SECONDS = 5.0
-VERIFY_ATTEMPTS = 3
+VERIFY_DELAY_SECONDS = 3.0
+VERIFY_ATTEMPTS = 4
 
 
 async def async_setup_entry(
@@ -37,6 +37,11 @@ async def async_setup_entry(
     api = hass.data[DOMAIN][entry.entry_id]["api"]
     has_water = entry.data.get(CONF_HAS_WATER, False)
     temp_step = 0.5 if get_option(entry, CONF_HALF_DEGREES, DEFAULT_HALF_DEGREES) else 1
+    try:
+        delay = float(get_option(entry, CONF_SEND_DELAY, DEFAULT_SEND_DELAY))
+    except (TypeError, ValueError):
+        delay = DEFAULT_SEND_DELAY
+    delay = min(max(delay, 0.0), MAX_SEND_DELAY)
 
     entities: list[NumberEntity] = [
         WiNetSetPowerNumber(coordinator, entry.entry_id, api.mode, api),
@@ -48,6 +53,8 @@ async def async_setup_entry(
             WiNetSetWaterTempNumber(coordinator, entry.entry_id, api.mode, api, temp_step)
         )
 
+    for entity in entities:
+        entity.send_delay = delay
     async_add_entities(entities)
 
 
@@ -81,6 +88,7 @@ class _DebouncedNumberBase(WiNetEntity, NumberEntity):
         self._pending_value: float | None = None
         self._pending_until = 0.0
         self._unsub_expire = None
+        self.send_delay = DEFAULT_SEND_DELAY
 
     def _raw_reported(self) -> float | None:
         """Valore riportato dalla stufa, senza arrotondamenti."""
@@ -148,21 +156,22 @@ class _DebouncedNumberBase(WiNetEntity, NumberEntity):
         )
         self.async_write_ha_state()
 
-        await asyncio.sleep(DEBOUNCE_SECONDS)
+        if self.send_delay > 0:
+            await asyncio.sleep(self.send_delay)
 
         async with self._write_lock:
             if self._removed or request_id != self._request_id:
                 return
 
-            # Dato fresco prima di decidere se scrivere: il valore in cache può
-            # avere fino a un intervallo di polling di ritardo.
-            await self.coordinator.async_refresh()
-            if self._removed or request_id != self._request_id:
-                return
-
             # Niente scrittura se la stufa ha già esattamente questo valore
             # (confronto sul dato grezzo, non arrotondato): la memoria della
-            # scheda ha cicli di scrittura limitati.
+            # scheda ha cicli di scrittura limitati. La cache può essere
+            # vecchia di un polling, quindi la si rilegge solo quando dice
+            # "già impostato": nel caso normale si invia subito.
+            if self._confirmed(value):
+                await self.coordinator.async_refresh()
+                if self._removed or request_id != self._request_id:
+                    return
             if self._confirmed(value):
                 _LOGGER.debug("%s: la stufa ha già %s, nessun invio", self.entity_id, value)
                 self._clear_pending()

@@ -27,6 +27,11 @@ CONF_HOME_TEMP = "home_temp"
 CONF_AWAY_TEMP = "away_temp"
 DEFAULT_HOME_TEMP = 21.0
 DEFAULT_AWAY_TEMP = 16.0
+# Attesa dopo l'ultimo +/- prima di inviare alla stufa (raggruppa i tocchi).
+CONF_SEND_DELAY = "send_delay"
+DEFAULT_SEND_DELAY = 1.0
+MAX_SEND_DELAY = 5.0
+
 MIN_AIR_TEMP = 5
 MAX_AIR_TEMP = 40
 

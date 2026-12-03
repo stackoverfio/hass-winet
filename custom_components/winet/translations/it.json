@@ -18,7 +18,8 @@
           "half_degrees": "La stufa supporta i mezzi gradi (es. 20,5 °C)",
           "home_temp": "Temperatura \"A casa\"",
           "away_temp": "Temperatura \"Fuori casa\"",
-          "scan_interval": "Intervallo di aggiornamento (secondi)"
+          "scan_interval": "Intervallo di aggiornamento (secondi)",
+          "send_delay": "Attesa prima dell'invio alla stufa (secondi)"
         }
       },
       "cloud": {
@@ -29,7 +30,8 @@
           "half_degrees": "La stufa supporta i mezzi gradi (es. 20,5 °C)",
           "home_temp": "Temperatura \"A casa\"",
           "away_temp": "Temperatura \"Fuori casa\"",
-          "scan_interval": "Intervallo di aggiornamento (secondi)"
+          "scan_interval": "Intervallo di aggiornamento (secondi)",
+          "send_delay": "Attesa prima dell'invio alla stufa (secondi)"
         }
       }
     },
@@ -45,12 +47,13 @@
     "step": {
       "init": {
         "title": "Impostazioni stufa WiNet",
-        "description": "Modifica mezzi gradi, temperature dei preset e intervallo di aggiornamento.",
+        "description": "Modifica mezzi gradi, temperature dei preset, intervallo di aggiornamento e attesa prima dell'invio (0 = invio immediato a ogni tocco).",
         "data": {
           "half_degrees": "La stufa supporta i mezzi gradi (es. 20,5 °C)",
           "home_temp": "Temperatura \"A casa\"",
           "away_temp": "Temperatura \"Fuori casa\"",
-          "scan_interval": "Intervallo di aggiornamento (secondi)"
+          "scan_interval": "Intervallo di aggiornamento (secondi)",
+          "send_delay": "Attesa prima dell'invio alla stufa (secondi)"
         }
       }
     }
