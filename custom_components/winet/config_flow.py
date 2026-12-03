@@ -19,6 +19,7 @@ from .const import (
     CONF_HOME_TEMP, DEFAULT_HOME_TEMP,
     CONF_AWAY_TEMP, DEFAULT_AWAY_TEMP,
     MIN_AIR_TEMP, MAX_AIR_TEMP,
+    CONF_SEND_DELAY, DEFAULT_SEND_DELAY, MAX_SEND_DELAY,
     get_option,
 )
 from .api import WiNetApi, WiNetApiError
@@ -31,6 +32,17 @@ _TEMP_SELECTOR = selector.NumberSelector(
         max=MAX_AIR_TEMP,
         step=0.5,
         unit_of_measurement="°C",
+        mode=selector.NumberSelectorMode.BOX,
+    )
+)
+
+
+_DELAY_SELECTOR = selector.NumberSelector(
+    selector.NumberSelectorConfig(
+        min=0,
+        max=MAX_SEND_DELAY,
+        step=0.5,
+        unit_of_measurement="s",
         mode=selector.NumberSelectorMode.BOX,
     )
 )
@@ -62,6 +74,10 @@ def _settings_schema(mode: str, values: dict) -> dict:
             CONF_SCAN_INTERVAL,
             default=max(min_scan, int(values.get(CONF_SCAN_INTERVAL, default_scan))),
         ): vol.All(vol.Coerce(int), vol.Range(min=min_scan)),
+        vol.Optional(
+            CONF_SEND_DELAY,
+            default=float(values.get(CONF_SEND_DELAY, DEFAULT_SEND_DELAY)),
+        ): _DELAY_SELECTOR,
     }
 
 
@@ -72,6 +88,7 @@ def _settings_from_input(mode: str, user_input: dict) -> dict:
         CONF_HOME_TEMP: float(user_input.get(CONF_HOME_TEMP, DEFAULT_HOME_TEMP)),
         CONF_AWAY_TEMP: float(user_input.get(CONF_AWAY_TEMP, DEFAULT_AWAY_TEMP)),
         CONF_SCAN_INTERVAL: user_input.get(CONF_SCAN_INTERVAL, default_scan),
+        CONF_SEND_DELAY: float(user_input.get(CONF_SEND_DELAY, DEFAULT_SEND_DELAY)),
     }
 
 
@@ -178,7 +195,7 @@ class WiNetOptionsFlow(config_entries.OptionsFlow):
 
         current = {
             key: get_option(entry, key)
-            for key in (CONF_HALF_DEGREES, CONF_HOME_TEMP, CONF_AWAY_TEMP, CONF_SCAN_INTERVAL)
+            for key in (CONF_HALF_DEGREES, CONF_HOME_TEMP, CONF_AWAY_TEMP, CONF_SCAN_INTERVAL, CONF_SEND_DELAY)
             if get_option(entry, key) is not None
         }
         return self.async_show_form(

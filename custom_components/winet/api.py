@@ -122,10 +122,13 @@ class WiNetApi:
         base = "https://ws.cloudwinet.it/WiNetStove.svc/json"
         stove_id = self.stove_id
 
-        status = await self._get_json(f"{base}/GetStatus/{stove_id}")
-        power = await self._get_json(f"{base}/GetPower/{stove_id}")
-        air = await self._get_json(f"{base}/GetActualTemperature/{stove_id}")
-        set_air = await self._get_json(f"{base}/GetTemperature/{stove_id}")
+        # Le quattro letture in parallelo: un ciclo dura quanto la più lenta.
+        status, power, air, set_air = await asyncio.gather(
+            self._get_json(f"{base}/GetStatus/{stove_id}"),
+            self._get_json(f"{base}/GetPower/{stove_id}"),
+            self._get_json(f"{base}/GetActualTemperature/{stove_id}"),
+            self._get_json(f"{base}/GetTemperature/{stove_id}"),
+        )
 
         return {
             "raw": {"status": status, "power": power, "air": air, "setAir": set_air},

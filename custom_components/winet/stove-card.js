@@ -1,5 +1,6 @@
 const ICON_URL = new URL("./icon.svg", import.meta.url).href;
 const RETRY_MS = 10000;
+const PRESET_HOLD_MS = 90000;
 
 const STYLE = `
   winet-stove-card { display: block; }
@@ -174,7 +175,18 @@ class WiNetStoveCard extends HTMLElement {
       button.dataset.text = text;
       button.addEventListener("click", () => {
         const entityId = stove.entities[key];
-        if (entityId) this.homeAssistant.callService("button", "press", { entity_id: entityId });
+        if (!entityId) return;
+        // Evidenzia subito il preset premuto e lo tiene acceso finché la stufa
+        // non conferma, anche se nel frattempo il setpoint mostra il vecchio valore.
+        const hass = this.homeAssistant;
+        this.pressedPreset = {
+          key,
+          temp: Number(hass.states[entityId]?.attributes?.temperature),
+          previous: parseFloat(hass.states[stove.entities.set_air_temp]?.state),
+          until: Date.now() + PRESET_HOLD_MS,
+        };
+        this.renderHeader();
+        hass.callService("button", "press", { entity_id: entityId });
       });
       presets.append(button);
       return { key, button };
@@ -208,6 +220,14 @@ class WiNetStoveCard extends HTMLElement {
     row.querySelector(".winet-temp b").textContent = formatState(hass, e.air_temperature);
 
     const setpoint = parseFloat(hass.states[e.set_air_temp]?.state);
+    const pressed = this.pressedPreset;
+    // Il preset premuto resta attivo finché il setpoint è ancora il vecchio
+    // valore (stufa che non ha ancora confermato); si libera quando la stufa
+    // conferma, quando cambia per altri motivi o allo scadere del tempo.
+    const holding = pressed && Date.now() < pressed.until
+      && setpoint !== pressed.temp
+      && (setpoint === pressed.previous || Number.isNaN(setpoint));
+    if (pressed && !holding) this.pressedPreset = undefined;
     let visible = 0;
     for (const { key, button } of this.presetButtons || []) {
       const temp = hass.states[e[key]]?.attributes?.temperature;
@@ -216,7 +236,10 @@ class WiNetStoveCard extends HTMLElement {
       visible += 1;
       const tempText = temp == null ? "" : ` · ${String(temp).replace(".", ",")}°`;
       button.querySelector("span").textContent = button.dataset.text + tempText;
-      button.classList.toggle("active", temp != null && setpoint === Number(temp));
+      const active = holding
+        ? key === pressed.key
+        : temp != null && setpoint === Number(temp);
+      button.classList.toggle("active", active);
     }
     if (this.presetRow) this.presetRow.hidden = visible === 0;
   }

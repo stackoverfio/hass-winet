@@ -18,7 +18,8 @@
           "half_degrees": "Stove supports half degrees (e.g. 20.5 °C)",
           "home_temp": "\"Home\" temperature",
           "away_temp": "\"Away\" temperature",
-          "scan_interval": "Update interval (seconds)"
+          "scan_interval": "Update interval (seconds)",
+          "send_delay": "Delay before sending to the stove (seconds)"
         }
       },
       "cloud": {
@@ -29,7 +30,8 @@
           "half_degrees": "Stove supports half degrees (e.g. 20.5 °C)",
           "home_temp": "\"Home\" temperature",
           "away_temp": "\"Away\" temperature",
-          "scan_interval": "Update interval (seconds)"
+          "scan_interval": "Update interval (seconds)",
+          "send_delay": "Delay before sending to the stove (seconds)"
         }
       }
     },
@@ -45,12 +47,13 @@
     "step": {
       "init": {
         "title": "WiNet stove settings",
-        "description": "Change half degrees, preset temperatures and update interval.",
+        "description": "Change half degrees, preset temperatures, update interval and delay before sending (0 = send on every tap).",
         "data": {
           "half_degrees": "Stove supports half degrees (e.g. 20.5 °C)",
           "home_temp": "\"Home\" temperature",
           "away_temp": "\"Away\" temperature",
-          "scan_interval": "Update interval (seconds)"
+          "scan_interval": "Update interval (seconds)",
+          "send_delay": "Delay before sending to the stove (seconds)"
         }
       }
     }
