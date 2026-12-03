@@ -22,10 +22,14 @@ from .entity import WiNetEntity
 _LOGGER = logging.getLogger(__name__)
 
 # Per quanto tempo mostrare il valore richiesto mentre la stufa lo applica.
-PENDING_TIMEOUT_SECONDS = 45.0
-# Verifica dopo l'invio: letture ravvicinate per vedere se la stufa ha applicato.
+# Alcune stufe impiegano decine di secondi a riportare il nuovo setpoint:
+# finché non scade, la UI resta sul valore richiesto (niente sfarfallio).
+PENDING_TIMEOUT_SECONDS = 90.0
+# Verifica dopo l'invio: letture periodiche per vedere se la stufa ha applicato.
 VERIFY_DELAY_SECONDS = 3.0
-VERIFY_ATTEMPTS = 4
+VERIFY_DELAY_SECONDS_CLOUD = 10.0
+# Se dopo questo tempo la stufa non conferma, si reinvia una sola volta.
+RESEND_AFTER_SECONDS = 30.0
 
 
 async def async_setup_entry(
@@ -192,32 +196,39 @@ class _DebouncedNumberBase(WiNetEntity, NumberEntity):
         )
 
     async def _async_verify(self, value: float, request_id: int) -> None:
-        for resend in (True, False):
-            for _ in range(VERIFY_ATTEMPTS):
-                await asyncio.sleep(VERIFY_DELAY_SECONDS)
-                if self._removed or request_id != self._request_id:
-                    return
-                await self.coordinator.async_refresh()
-                if self._confirmed(value):
-                    _LOGGER.debug("%s: valore %s confermato dalla stufa", self.entity_id, value)
-                    return
-            if not resend or self._removed or request_id != self._request_id:
-                break
-            _LOGGER.info(
-                "%s: la stufa non riporta ancora %s (riporta %s), reinvio",
-                self.entity_id, value, self._raw_reported(),
-            )
-            async with self._write_lock:
-                if request_id != self._request_id:
-                    return
-                try:
-                    await self._send_value(value)
-                except WiNetApiError as err:
-                    _LOGGER.warning("%s: reinvio di %s fallito: %s", self.entity_id, value, err)
-                    break
-        # Non confermato: torna subito al valore reale invece di aspettare il timeout.
-        if request_id == self._request_id and self._pending_value is not None:
-            self._pending_expired(None)
+        delay = VERIFY_DELAY_SECONDS if self._mode == MODE_LOCAL else VERIFY_DELAY_SECONDS_CLOUD
+        started = time.monotonic()
+        resent = False
+        while time.monotonic() - started < PENDING_TIMEOUT_SECONDS - delay:
+            await asyncio.sleep(delay)
+            if self._removed or request_id != self._request_id:
+                return
+            await self.coordinator.async_refresh()
+            if self._confirmed(value):
+                _LOGGER.debug(
+                    "%s: valore %s confermato dalla stufa dopo %.0f s",
+                    self.entity_id, value, time.monotonic() - started,
+                )
+                if self._pending_value == value:
+                    self._clear_pending()
+                    self.async_write_ha_state()
+                return
+            if not resent and time.monotonic() - started >= RESEND_AFTER_SECONDS:
+                resent = True
+                _LOGGER.info(
+                    "%s: la stufa non riporta ancora %s (riporta %s), reinvio",
+                    self.entity_id, value, self._raw_reported(),
+                )
+                async with self._write_lock:
+                    if request_id != self._request_id:
+                        return
+                    try:
+                        await self._send_value(value)
+                    except WiNetApiError as err:
+                        _LOGGER.warning(
+                            "%s: reinvio di %s fallito: %s", self.entity_id, value, err
+                        )
+        # Il ritorno al valore reale lo fa il timer di PENDING_TIMEOUT_SECONDS.
 
 
 class WiNetSetPowerNumber(_DebouncedNumberBase):
